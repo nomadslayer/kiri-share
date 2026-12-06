@@ -1,0 +1,48 @@
+diff --git a/crates/kiri/src/share.rs b/crates/kiri/src/share.rs
+index 009faf7..f7d439e 100644
+--- a/crates/kiri/src/share.rs
++++ b/crates/kiri/src/share.rs
+@@ -1,5 +1,6 @@
+ //! `kiri share`: a public HTTPS URL for a local port or container, through
+-//! the Kiri Share edge (`edge.runkiri.com`, tunnels on `*.runkiri.cloud`).
++//! a Kiri Share edge: `DEFAULT_SERVER` below, unless `KIRI_SHARE_SERVER` or
++//! `server` in ~/.kiri/share.json names another.
+ //!
+ //! # API (used by the CLI below and by the daemon for the UI)
+ //!
+@@ -43,7 +44,10 @@ use serde_json::{Value, json};
+ #[cfg(unix)]
+ use crate::client;
+ 
+-const DEFAULT_SERVER: &str = "edge.runkiri.com:443";
++/// The edge this build shares through by default, as `host[:port]`: your
++/// own share-edge's domain. (Upstream Kiri uses "edge.runkiri.com:443".)
++/// KIRI_SHARE_SERVER and `server` in ~/.kiri/share.json still override it.
++const DEFAULT_SERVER: &str = "tunnel.example.com:443";
+ /// The edge pings every 30 s; three missed pings means the link is dead.
+ const IDLE: Duration = Duration::from_secs(90);
+ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+@@ -1889,18 +1893,16 @@ fn read_loop(sess: &Arc<Session>, reader: &mut TcpStream, welcomed: &mut Option<
+ 
+ const USAGE: &str = "\
+ usage: kiri share PORT | HOST:PORT | CONTAINER [NAME | --name NAME] [--no-reserve] [--json]
+-       kiri share reserve NAME     ask to keep NAME.runkiri.cloud for yourself
+-       kiri share names            your reserved names, and requests waiting for review
++       kiri share reserve NAME     keep NAME.<edge domain> for yourself
++       kiri share names            your reserved names
+        kiri share release NAME     give a reserved name up, or withdraw a request
+-       kiri share login [--dev LOGIN]
++       kiri share login [--dev NAME:CODE]   GitHub, or an invite code from the edge admin
+        kiri share logout
+        kiri share status [--json]
+ 
+ `kiri 3000` shares port 3000 at a random address; `kiri 3000 myapp` (or
+---name myapp) at myapp.runkiri.cloud once it's reserved. Kiri Cloud checks each name before it's
+-yours, usually within a day, and emails you; until then shares get a random address. If the name is free
+-and your plan has a slot left, it's asked for first; --no-reserve uses it only as the start of a random
+-address. --json prints
++--name myapp) at myapp.<edge domain> once it's reserved. If the name is free and your plan has a
++slot left, it's reserved first; --no-reserve uses it only as the start of a random address. --json prints
+ each event as a line of JSON (`event`: connecting, live, request, notice,
+ reconnecting or ended), for programs that run a share.";
+ 

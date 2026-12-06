@@ -1,0 +1,35 @@
+services:
+  share-edge:
+    build: .
+    image: share-edge:0.3.1
+    container_name: share-edge
+    restart: unless-stopped
+    ports:
+      # SHARE_EDGE_IP in .env picks which of the VPS's addresses share-edge
+      # answers on. Empty or unset: every address.
+      - "${SHARE_EDGE_IP:-0.0.0.0}:80:80"
+      - "${SHARE_EDGE_IP:-0.0.0.0}:443:443"
+    env_file: .env
+    # Every live app and every visitor takes one connection. Docker's default
+    # of 1024 runs out at about 1,000 of them, and then nobody gets in.
+    ulimits:
+      nofile:
+        soft: 524288
+        hard: 524288
+    sysctls:
+      # Room for bursts of new visitors (this container's own network).
+      net.core.somaxconn: "8192"
+      net.ipv4.tcp_max_syn_backlog: "8192"
+    volumes:
+      - ./share-edge.toml:/etc/share-edge/share-edge.toml:ro
+      - share-edge-data:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/share-edge", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # The first start waits for Let's Encrypt; give it time.
+      start_period: 5m
+
+volumes:
+  share-edge-data:

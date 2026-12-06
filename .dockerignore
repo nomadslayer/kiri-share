@@ -1,0 +1,7 @@
+target
+.env
+share-edge.toml
+kiri-fork
+examples
+tests
+*.md

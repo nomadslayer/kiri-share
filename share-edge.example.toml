@@ -1,0 +1,131 @@
+# share-edge configuration.
+# Copy to share-edge.toml next to docker-compose.yml, then change the values
+# marked CHANGE. Everything else can stay as it is.
+
+# CHANGE: the base name for your tunnels. Shares get addresses like
+# https://myapp.tunnel.example.com, and the kiri client talks to
+# https://tunnel.example.com. It must sit inside a domain (zone) you have in
+# Cloudflare; share-edge finds that zone by itself.
+domain = "tunnel.example.com"
+
+# Where share-edge keeps its certificate, ACME account, sign-ins, reserved
+# names and traffic counters. Inside the container this is the data volume.
+state_dir = "/data"
+
+[listen]
+# Tunnels, visitors and the API all share this one HTTPS port.
+https = "0.0.0.0:443"
+# Plain-HTTP port that only sends visitors on to https. "" turns it off.
+http = "0.0.0.0:80"
+
+[tls]
+# "acme":  share-edge gets and renews a Let's Encrypt certificate for
+#          tunnel.example.com and *.tunnel.example.com itself, proving
+#          ownership with TXT records it adds and removes in Cloudflare.
+# "files": you supply the certificate; share-edge re-reads the files every
+#          5 minutes and switches over when they change.
+source = "acme"
+# Only for source = "files": full chain (certificate first) and private key.
+cert_file = ""
+key_file = ""
+
+[acme]
+# Optional contact address for the certificate authority.
+email = ""
+# "letsencrypt" for real certificates. Use "letsencrypt-staging" for a first
+# trial run: same steps, but browsers won't trust the certificate, and
+# mistakes don't count against Let's Encrypt's limits. Any other ACME
+# directory URL also works.
+directory = "letsencrypt"
+# Renew when the certificate has fewer than this many days left, or a third of
+# its life left if that comes later.
+renew_days_before = 30
+# Seconds to wait after adding the TXT records before Let's Encrypt checks them.
+dns_wait_secs = 30
+
+[cloudflare]
+# Leave empty and put the token in .env as CLOUDFLARE_API_TOKEN instead
+# (the environment wins). Permissions: Zone > DNS > Edit, Zone > Zone > Read.
+api_token = ""
+# Optional. Empty: found from `domain`.
+zone_id = ""
+api_url = "https://api.cloudflare.com/client/v4"
+
+[dns]
+# true: share-edge creates and corrects its own DNS records in Cloudflare.
+# false: you point tunnel.example.com and *.tunnel.example.com at this server
+# yourself (ACME still uses Cloudflare for its TXT records).
+manage = true
+# "wildcard":   one *.tunnel.example.com record covers every tunnel (best).
+# "per-tunnel": a record for each live tunnel, added as it starts and removed
+#               keep_after_close_mins after it ends.
+mode = "wildcard"
+# This server's public address: "auto" (asked from Cloudflare's trace page),
+# an address such as "203.0.113.20", or "off". If the VPS has more than one
+# address, put share-edge's here (the same as SHARE_EDGE_IP in .env): "auto"
+# finds the address the VPS uses for outgoing traffic, which may be another.
+ipv4 = "auto"
+ipv6 = "off"
+# Record lifetime in seconds: 1 is Cloudflare's "Auto", else 60 to 86400.
+ttl = 300
+# How often to re-check the public address and fix the records, in minutes.
+refresh_mins = 10
+# per-tunnel mode only: minutes a closed tunnel's record stays, so a quick
+# reconnect doesn't leave visitors with a cached "no such name".
+keep_after_close_mins = 60
+
+[portal]
+# The web portal: an admin makes users, who choose a password from an invite
+# link, connect their computers and manage their apps. Empty: off. When set,
+# e.g. "portal.example.com", it must be in the same Cloudflare zone and outside
+# `domain`. Then:
+#   - apps are at <app>.<code>.<domain>, the code being fixed per user, with a
+#     certificate and one DNS record (*.<code>.<domain>) for each user;
+#   - it replaces the sign-in settings in [auth];
+#   - [limits] is what an account made on the command line starts with; other
+#     users get theirs in the portal.
+# First admin: share-edge admin EMAIL USERNAME
+domain = ""
+# How long a browser stays signed in, and how long invite and reset links work.
+session_hours = 168
+link_hours = 72
+
+[auth]
+# Invite codes: `share-edge invite NAME` prints a one-time code, and NAME signs
+# in with `kiri share login --dev NAME:CODE`.
+invites = true
+invite_valid_hours = 24
+# GitHub sign-in (needed for the Kiri app window's Share button): a GitHub
+# OAuth app's client id with Device Flow enabled. Can also come from .env as
+# GITHUB_CLIENT_ID. Empty: GitHub sign-in is off.
+github_client_id = ""
+# GitHub logins allowed to sign in, e.g. ["johndoe", "colleague"].
+# ["*"] lets any GitHub user in.
+github_allow = []
+
+[limits]
+# 0 means no limit, for every setting here.
+tunnels_per_account = 0
+reserved_names_per_account = 0
+# Per tunnel, each direction, in bytes per second.
+bytes_per_sec = 0
+# Per account per calendar month (UTC), both directions together.
+monthly_transfer_mb = 0
+# Close a visitor connection with no traffic either way for this long.
+visitor_idle_secs = 300
+# Open visitor connections per app; more see a "busy" page. Kiri on macOS
+# handles about 2,000 (it runs two threads for each).
+visitors_per_app = 1500
+# Open connections one visitor address may have to one app. Offices behind
+# one address count as one visitor.
+visitors_per_ip = 256
+# How far ahead Kiri may send on each visitor connection, in KB. More is
+# faster over long distances; 0 is the protocol's 256 KB.
+window_kb = 2048
+# Most bytes kept here for slow visitors, all apps together, in MB.
+buffer_mb = 256
+
+[http]
+# Extra CA certificate (PEM) to trust for share-edge's own outgoing HTTPS.
+# Only for test setups or networks that inspect HTTPS; leave empty normally.
+extra_ca_file = ""
